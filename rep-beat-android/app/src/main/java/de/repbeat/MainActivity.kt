@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -16,6 +17,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import java.io.ByteArrayInputStream
 import java.io.IOException
 
@@ -24,6 +26,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var files: ValueCallback<Array<Uri>>? = null
     private var camera: PermissionRequest? = null
+    private var export: String? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(state: Bundle?) {
@@ -69,7 +72,7 @@ class MainActivity : Activity() {
             ): Boolean {
                 files?.onReceiveValue(null)
                 files = callback
-                val pick = Intent(Intent.ACTION_GET_CONTENT).setType("audio/*")
+                val pick = Intent(Intent.ACTION_GET_CONTENT).setType(if (params.acceptTypes.any { "json" in it }) "*/*" else "audio/*")
                     .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 return try {
                     startActivityForResult(pick, 2)
@@ -80,8 +83,23 @@ class MainActivity : Activity() {
                 }
             }
         }
+        web.addJavascriptInterface(this, "RepBeatApp")
         setContentView(web)
         web.loadUrl("https://$HOST/index.html")
+    }
+
+    /** Song-Pack speichern: Der Nutzer wählt den Ort selbst. */
+    @JavascriptInterface
+    fun save(name: String, text: String) = runOnUiThread {
+        export = text
+        try {
+            startActivityForResult(
+                Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/json").putExtra(Intent.EXTRA_TITLE, name), 3
+            )
+        } catch (_: ActivityNotFoundException) {
+            export = null
+        }
     }
 
     private fun asset(path: String): WebResourceResponse {
@@ -113,6 +131,19 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        if (code == 3) {
+            val text = export
+            val target = data?.data
+            export = null
+            if (result == RESULT_OK && text != null && target != null) {
+                try {
+                    contentResolver.openOutputStream(target)?.use { it.write(text.toByteArray()) }
+                } catch (_: IOException) {
+                    Toast.makeText(this, "Speichern ging nicht", Toast.LENGTH_LONG).show()
+                }
+            }
+            return
+        }
         if (code != 2) return
         val clip = data?.clipData
         val uris = when {
