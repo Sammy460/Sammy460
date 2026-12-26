@@ -1,5 +1,5 @@
 // Offline-Betrieb: App-Dateien zuerst aus dem Netz, große Modelldateien zuerst aus dem Speicher
-const V='rep-beat-1',CORE=['./','engine.js','audio.js','tracker.js','app.js','manifest.webmanifest','icon-192.png'];
+const V='rep-beat-2',CORE=['./','engine.js','audio.js','tracker.js','app.js','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('rep-beat-')&&n!=V).map(n=>caches.delete(n)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!='GET'||u.origin!=location.origin)return;
