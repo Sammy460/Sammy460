@@ -14,6 +14,7 @@ canvas{width:100%;height:100%;display:block}
 #play{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:22px;background:none;display:grid;place-items:center;cursor:pointer}
 #play span{padding:20px 30px;border-radius:18px;background:var(--go);color:#04130c;font-size:21px;font-weight:900;box-shadow:0 8px 40px #000a}
 .play #play span{display:none}
+#msg{position:absolute;left:16px;right:16px;bottom:24px;margin:0;padding:16px;border-radius:14px;background:#111a33;font-weight:600;font-size:17px;text-align:center}#msg.err{background:#ffd84a;color:#1a1400}#msg[hidden]{display:none}
 h1{font-size:34px;line-height:1.05;font-weight:900;margin:8px 0 20px}
 fieldset{border:0;margin:0 0 22px;padding:0}legend,.lab{font-weight:800;padding:0;margin-bottom:8px;display:block}
 .g{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
@@ -29,7 +30,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--go);margin:0}.dim{co
 @media(max-width:720px){main{grid-template-columns:minmax(0,1fr);gap:16px}#stage{position:relative;top:0;height:auto;max-height:none;width:min(100%,46vh);margin:auto}
 .play #stage{position:fixed;inset:0;z-index:9;width:100%;height:100%;aspect-ratio:auto;border-radius:0;margin:0}.play canvas{object-fit:contain}}
 </style></head><body>
-<main><div id="stage"><canvas id="c" width="1080" height="1920"></canvas><button id="play" ><span id="pl">Kamera starten</span></button></div>
+<main><div id="stage"><canvas id="c" width="1080" height="1920"></canvas><p id="msg" hidden></p><button id="play" ><span id="pl">Kamera starten</span></button></div>
 <div><h1>Rep Beat</h1>
 <fieldset><legend>Übung</legend><div class="g" id="exs"></div></fieldset>
 <fieldset><legend>Song</legend><div class="g" id="songs"></div>

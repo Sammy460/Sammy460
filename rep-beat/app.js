@@ -1,7 +1,7 @@
-{const $=i=>document.getElementById(i),st=s=>$('st').textContent=s;
+{const $=i=>document.getElementById(i),st=(s,err)=>{$('st').textContent=s;$('msg').textContent=s;$('msg').className=err?'err':'';$('msg').hidden=!(err||wait)};let wait=false;
 const cfg={ex:'squat',song:'neon',level:1,len:60,title:'REP BEAT',cue:true,seed:1,off:0,nud:0};
 const load=d=>{for(const k in cfg)if(d&&typeof d[k]===typeof cfg[k])cfg[k]=d[k];if(!EX[cfg.ex])cfg.ex='squat';if(!SONGS[cfg.song])cfg.song='neon'};
-let T=null,wait=false,own=null,raw=null,G=null,job=0,ac=null,src=null,t0=0,cache={};
+let T=null,own=null,raw=null,G=null,job=0,ac=null,src=null,t0=0,cache={};
 const group=(id,key,items)=>{$(id).innerHTML=items.map(([v,n])=>`<label><input type="radio" name="${key}" id="${key}-${v}" value="${v}"${String(cfg[key])==String(v)?' checked':''}><span>${n}</span></label>`).join('');
  $(id).onchange=e=>{const v=e.target.value;cfg[key]=typeof cfg[key]=='number'?+v:v;if(key=='song')$('own').hidden=v!='own';if(key=='song'||key=='len')cfg.seed=cfg.seed;build()}};
 const mm=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
@@ -14,10 +14,10 @@ async function build(){const j=++job;stop();save();G=G&&{...G,ex:cfg.ex,title:cf
   const ch=chart(song,{...cfg,len:L,off:cfg.song=='own'?cfg.off:0,nud:cfg.song=='own'?cfg.nud:0});const mix=await mixdown(song,ch,cfg.cue);if(j!=job)return;const eq=await eqOf(mix);if(j!=job)return;
   G={...ch,ex:cfg.ex,title:cfg.title||'REP BEAT',level:cfg.level,mix,eq};lock(false);st(`${ch.notes.length} Wiederholungen in ${Math.round(ch.dur)} Sekunden`)}
  catch(e){console.error(e);if(j==job)st('Das hat nicht geklappt: '+e.message)}}
-function lock(v){for(const i of['go','play'])$(i).disabled=v}
+function lock(v){$('pl').textContent=v?'Song wird geladen …':'Kamera starten';for(const i of['go','play'])$(i).disabled=v}
 function stop(){if(src){src.onended=null;try{src.stop()}catch{}src=null}if(wait||T)Tracker.close();wait=false;T=null;if(G)G.track=null;document.body.classList.remove('play');$('go').textContent='Los geht’s'}
 async function start(){if(!G||wait)return;ac??=new AudioContext();await ac.resume();
- {wait=true;document.body.classList.add('play');$('go').textContent='Stopp';try{T=await Tracker.open(cfg.ex,G.notes,st);if(!wait){Tracker.close();T=null;return}G.track=T;await T.ready();if(!wait)return;wait=false;st('Tracker läuft.')}catch(e){console.error(e);const m=e.name=='NotAllowedError'?'Die Kamera ist hier nicht freigegeben. Erlaube sie und tippe noch einmal. In der Claude-App geht sie nicht, dort die Seite im Browser öffnen.':e.name=='NotFoundError'?'Keine Kamera gefunden.':'Kamera-Tracker startet nicht: '+e.message;stop();st(m);return}}
+ {wait=true;st('Kamera wird geöffnet … Bitte erlauben.');document.body.classList.add('play');$('go').textContent='Stopp';try{T=await Tracker.open(cfg.ex,G.notes,st);if(!wait){Tracker.close();T=null;return}G.track=T;await T.ready();if(!wait)return;wait=false;st('Tracker läuft.')}catch(e){console.error(e);const m=e.name=='NotAllowedError'?(self.claude?'Kamera gesperrt. In der Claude-App geht sie nicht: Öffne den Link in Chrome oder Safari. Dort erlauben und noch einmal tippen.':'Kamera gesperrt. Tippe oben neben der Adresse auf das Symbol, erlaube die Kamera und lade die Seite neu.'):e.name=='NotFoundError'?'Keine Kamera gefunden. Öffne die Seite in Chrome oder Safari.':e.name=='NotReadableError'?'Die Kamera wird gerade von einer anderen App benutzt. Schließ sie und tippe noch einmal.':'Kamera-Tracker startet nicht: '+e.message;stop();st(m,true);return}}
  src=ac.createBufferSource();src.buffer=G.mix;src.connect(ac.destination);t0=ac.currentTime+.12;src.start(t0);src.onended=()=>{const r=T&&`${T.hits} von ${G.notes.length} erkannt, ${T.points} Punkte`;stop();if(r)st(r)};document.body.classList.add('play');$('go').textContent='Stopp';try{await navigator.wakeLock?.request('screen')}catch{}}
 const toggle=()=>src||wait?stop():start();$('go').onclick=$('play').onclick=toggle;
 addEventListener('keydown',e=>{if(e.key=='Escape')stop()});
