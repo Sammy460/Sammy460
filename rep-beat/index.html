@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
+<title>Rep Beat</title>
+<meta name="claude:search" content="Rhythmusspiel fürs Training: Übung, Level und Song wählen, dann im Takt mitmachen. Noten laufen auf einer Neon-Bahn herunter, ein Gorilla macht die Bewegung vor. Eigene Songs werden automatisch auf Takt analysiert. Ein Kamera-Tracker kann Wiederholungen erkennen und Punkte vergeben. Ähnlich wie Guitar Hero, nur mit Kniebeugen, Liegestützen, Hampelmann, Boxen und Kniehebern.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#070c1b">
+<style>
+:root{color-scheme:dark;--ink:#eef3ff;--dim:#a9b6da;--p:#111a33;--l:#2b3860;--go:#3dffa2}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:#070c1b;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;max-width:1080px;margin:auto;padding:16px;min-height:100%;align-items:start}
+#stage{position:sticky;top:16px;height:calc(100vh - 32px);max-height:960px;aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#04060f;box-shadow:0 0 0 3px var(--l)}
+canvas{width:100%;height:100%;display:block}
+#play{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:22px;background:none;display:grid;place-items:center;cursor:pointer}
+#play span{display:grid;place-items:center;width:104px;height:104px;border-radius:50%;background:var(--go);box-shadow:0 8px 40px #000a}
+#play svg{width:46px;margin-left:8px}.play #play span{display:none}
+h1{font-size:34px;line-height:1.05;font-weight:900;margin:8px 0 20px}
+fieldset{border:0;margin:0 0 22px;padding:0}legend,.lab{font-weight:800;padding:0;margin-bottom:8px;display:block}
+.g{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+.g label{position:relative;display:block}.g input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.g span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px 10px;border-radius:12px;background:var(--p);font-weight:600}
+.g input:checked+span{background:var(--go);color:#04130c;font-weight:800}.g input:focus-visible+span,button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button{font:inherit;font-weight:800;min-height:48px;border:0;border-radius:12px;padding:0 18px;background:var(--p);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.45}.main{background:var(--go);color:#04130c}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.main{flex:1 1 170px}#own{background:#0c1328;border-radius:14px;padding:14px;margin-top:10px}#own[hidden]{display:none}
+input[type=text]{width:100%;min-height:48px;border-radius:12px;border:2px solid var(--l);background:#0c1328;color:var(--ink);font:inherit;padding:0 14px}
+input[type=range]{width:100%;height:44px;accent-color:var(--go);margin:0}.dim{color:var(--dim);font-size:14px}
+#st{min-height:24px;margin:12px 0 0}.chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:22px;height:22px;accent-color:var(--go)}
+@media(max-width:720px){main{grid-template-columns:minmax(0,1fr);gap:16px}#stage{position:relative;top:0;height:auto;max-height:none;width:min(100%,46vh);margin:auto}
+.play #stage{position:fixed;inset:0;z-index:9;width:100%;height:100%;aspect-ratio:auto;border-radius:0;margin:0}.play canvas{object-fit:contain}}
+</style></head><body>
+<main><div id="stage"><canvas id="c" width="1080" height="1920"></canvas><button id="play" aria-label="Start oder Stopp"><span><svg viewBox="0 0 20 22"><path d="M1 1l18 10L1 21z" fill="#04130c" stroke="#04130c" stroke-width="2" stroke-linejoin="round"/></svg></span></button></div>
+<div><h1>Rep Beat</h1>
+<fieldset><legend>Übung</legend><div class="g" id="exs"></div></fieldset>
+<fieldset><legend>Song</legend><div class="g" id="songs"></div>
+<div id="own" hidden><div class="row"><button id="pick">Datei wählen</button><span id="fn" class="dim">MP3, WAV oder M4A von deinem Gerät</span></div><input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+<div id="tune" hidden><label class="lab" for="off" style="margin:14px 0 0">Start im Song: <span id="offv">0:00</span></label><input type="range" id="off" min="0" max="100" step="1" value="0">
+<div class="row"><b id="bpm"></b><button id="half">Halbes Tempo</button><button id="dbl">Doppeltes Tempo</button></div>
+<label class="lab" for="nud" style="margin:12px 0 0">Takt verschieben: <span id="nudv">0 ms</span></label><input type="range" id="nud" min="-250" max="250" step="10" value="0"></div></div></fieldset>
+<fieldset><legend>Kamera-Tracker</legend><label class="chk"><input type="checkbox" id="cam">Wiederholungen mit der Kamera zählen</label><p class="dim" style="margin:0">Handy hinstellen, zwei bis drei Meter Abstand, Körper von vorn. Das Bild bleibt auf deinem Gerät.</p></fieldset>
+<fieldset><legend>Level</legend><div class="g" id="lvls"></div></fieldset>
+<fieldset><legend>Länge</legend><div class="g" id="lens"></div></fieldset>
+<fieldset><label class="lab" for="title">Titel</label><input type="text" id="title" maxlength="18" value="REP BEAT"><label class="chk"><input type="checkbox" id="cue" checked>Signalton bei jeder Wiederholung</label></fieldset>
+<div class="row"><button class="main" id="go">Mitmachen</button><button id="new">Neuer Ablauf</button></div>
+<p id="st" role="status" class="dim"></p></div></main>
+<script src="engine.js"></script><script src="audio.js"></script><script src="tracker.js"></script><script src="app.js"></script><script>navigator.serviceWorker?.register('sw.js').catch(()=>{})</script></body></html>
