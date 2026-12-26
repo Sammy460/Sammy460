@@ -5,7 +5,7 @@ const SONGS={neon:{n:'Neon 120',bpm:120,r:[45,41,48,43],c:[[57,60,64],[57,60,65]
  funk:{n:'Locker 100',bpm:100,r:[38,43,41,45],c:[[57,60,65],[55,59,65],[57,60,64],[55,61,64]],s:'funk'}};
 const hz=m=>440*2**((m-69)/12);
 async function makeSong(id,dur){const B=60/SONGS[id].bpm,n=Math.ceil(dur/B/8),out=new AudioBuffer({numberOfChannels:2,length:SR*dur|0,sampleRate:SR});
- const parts=await Promise.all(Array.from({length:n},(_,i)=>part(id,i*8,dur)));for(let ch=0;ch<2;ch++){const d=out.getChannelData(ch);parts.forEach((p,i)=>{const s=p.getChannelData(ch),a=Math.round(i*8*B*SR);for(let k=0;k<s.length&&a+k<d.length;k++)d[a+k]+=s[k]});for(let k=0;k<d.length;k++)d[k]=Math.tanh(d[k]*.8)}
+ const parts=[];for(let i=0;i<n;i+=4)parts.push(...await Promise.all([0,1,2,3].filter(j=>i+j<n).map(j=>part(id,(i+j)*8,dur))));for(let ch=0;ch<2;ch++){const d=out.getChannelData(ch);parts.forEach((p,i)=>{const s=p.getChannelData(ch),a=Math.round(i*8*B*SR);for(let k=0;k<s.length&&a+k<d.length;k++)d[a+k]+=s[k]});for(let k=0;k<d.length;k++)d[k]=Math.tanh(d[k]*.8)}
  return{buf:out,beats:Array.from({length:Math.ceil(dur/B)+40},(_,i)=>i*B),bpm:SONGS[id].bpm,down:0}}
 // 8 Beats am Stück, getrennt gerendert, damit nie zu viele Klangknoten gleichzeitig laufen
 async function part(id,b0,dur){const o=SONGS[id],B=60/o.bpm,x=new OfflineAudioContext(2,Math.ceil((8*B+1.2)*SR),SR),bus=x.createGain(),dry=x.createGain(),nb=x.createBuffer(1,SR*2,SR),nd=nb.getChannelData(0);let sd=7;for(let i=0;i<nd.length;i++){sd=(sd*16807)%2147483647;nd[i]=sd/1073741823.5-1}
@@ -51,15 +51,16 @@ async function eqOf(buf){const R=22050,y=await mono(buf,R),W=1024,n=Math.ceil(bu
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function chart(song,cfg){const ex=EX[cfg.ex],R=rng(cfg.seed*97+cfg.level),off=cfg.off||0,nud=(cfg.nud||0)/1000;let s0=song.beats.findIndex(v=>v>=off-.02);if(s0<0)s0=0;while(((s0-song.down)%4+4)%4&&s0<song.beats.length-8)s0++;
  const st=song.beats[s0],B=song.beats.slice(s0).map(v=>v-st+nud);const el=song.el?.slice(s0);const P=(B[Math.min(32,B.length-1)]-B[0])/Math.min(32,B.length-1);while(B.length<8||B[B.length-1]<cfg.len+12)B.push(B[B.length-1]+P);
- const cstep=P<.42?2:1,lead=8*cstep;const min=[1.75,.92,.74][cfg.level-1]*ex.f;let G=1;while(G<8&&G*P<min*.92)G*=2;
- const finS=[5,8,10][cfg.level-1],T1w=cfg.len-3.5;let kEnd=B.findIndex(v=>v>=T1w);kEnd-=(kEnd-lead)%4;let fk=kEnd-Math.ceil(finS/P/4)*4;const N=[],M=[],U=ex.l.map(s=>s+'!');let k=lead,ph=0,last='',flip=R()<.5?-1:1;const md=el?[...el.slice(lead,fk)].sort((a,b)=>a-b)[(fk-lead)>>1]:0;
+ const cstep=P<.42?2:1,lead=8*cstep;const min=[1.75,1.2,.92,.74][cfg.level-1]*ex.f;let G=1;while(G<8&&G*P<min*.92)G*=2;
+ const finS=[5,7,8,10][cfg.level-1],T1w=cfg.len-3.5;let kEnd=B.findIndex(v=>v>=T1w);kEnd-=(kEnd-lead)%4;let fk=kEnd-Math.ceil(finS/P/4)*4;const N=[],M=[],U=ex.l.map(s=>s+'!');let k=lead,ph=0,last='',flip=R()<.5?-1:1;const md=el?[...el.slice(lead,fk)].sort((a,b)=>a-b)[(fk-lead)>>1]:0;
  const add=(b,l,h=0)=>N.push({t:B[b],e:h?B[b+h]:B[b],l}),msg=(b,s)=>M.push({t:Math.max(0,B[b]-.25),s});const hb=Math.max(4,Math.ceil(1.9/P/2)*2);
  while(k<fk-4){const room=fk-4-k,len=Math.min(16,room);let calm=0;if(el){let s=0;for(let i=0;i<len;i++)s+=el[k+i]||0;calm=s/len<md*.8}
-  let o=ph==0?['mid']:ph==1?['side']:calm?['hold','hside']:cfg.level==1?['mid','side','hold','mix']:['mid','side','hold','mix','fast','hside'];o=o.filter(v=>v!=last&&(v!='hside'||ex.side||0));let q=o[Math.floor(R()*o.length)]||'mix';if(len<12)q='mix';last=q;ph++;
+  let o=ph==0?['mid']:ph==1?['side']:calm?['hold','hside']:[['mid','side','hold','hside'],['mid','side','hold','mix','fast'],['mid','side','hold','mix','fast'],['mid','side','mix','fast']][cfg.level-1];o=o.filter(v=>v!=last&&(v!='hside'||ex.side||0));let q=o[Math.floor(R()*o.length)]||'mix';if(len<12)q='mix';last=q;ph++;
   if(q=='mid'){msg(k,U[1]);for(let i=0;i<len-G/2;i+=G)add(k+i,0)}
   else if(q=='side'){msg(k,'SEITEN!');for(let i=0;i<len-G/2;i+=G,flip*=-1)add(k+i,flip)}
   else if(q=='mix'){msg(k,cfg.level>1&&ph>4?'VOLLGAS!':'WEITER!');let i=0,j=0;const pt=[[0,0,flip,-flip],[flip,0,-flip,0]][R()*2|0];for(;i<len-G/2;i+=G)add(k+i,pt[j++%4])}
-  else if(q=='fast'){const f=Math.max(1,G/2);msg(k,'SCHNELL!');for(let i=0;i<len-4;){for(let j=0;j<3&&i<len-4;j++,i+=f)add(k+i,0);i+=f}msg(k+len-3,'DURCHATMEN')}
+  else if(q=='fast'&&G>1){const f=Math.max(1,G/2);msg(k,'SCHNELL!');for(let i=0;i<len-4;){for(let j=0;j<3&&i<len-4;j++,i+=f)add(k+i,0);i+=f}msg(k+len-3,'DURCHATMEN')}
+  else if(q=='fast'){msg(k,'VOLLGAS!');for(let i=0;i<len;i++)add(k+i,0)}
   else if(q=='hold'){add(k,0);add(k+G,0);const h=Math.min(hb,len-2*G-2);if(h>1){msg(k+2*G,'HALTEN!');add(k+2*G,0,h);msg(k+2*G+h,'DURCHATMEN')}}
   else{let i=0;for(const s of[flip,-flip]){if(i+hb+2>len)break;msg(k+i,(s<0?ex.l[0]:ex.l[2])+' HALTEN!');add(k+i,s,hb);i+=Math.ceil((hb+1)/4)*4}msg(k+Math.min(i,len-1),'WEITER!')}
   k+=len}

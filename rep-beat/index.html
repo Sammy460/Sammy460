@@ -1,47 +1,56 @@
 <!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <title>Rep Beat</title>
-<meta name="claude:search" content="Rhythmusspiel fürs Training: Übung, Level und Song wählen, dann im Takt mitmachen. Die Kamera zeigt dich live im Vollbild, Noten und Punkte liegen darüber. Eigene Songs werden automatisch auf Takt analysiert. Der Kamera-Tracker erkennt Wiederholungen und vergibt live Punkte. Ähnlich wie Guitar Hero, nur mit Kniebeugen, Liegestützen, Hampelmann, Boxen und Kniehebern.">
+<meta name="claude:search" content="Rhythmusspiel mit Kamera: Der Körper wird live erkannt, Noten laufen auf einer Neon-Bahn heran und werden mit Kniebeugen, Liegestützen, Hampelmann, Boxen oder Kniehebern im Takt getroffen. Eigene Songs kommen in eine Playlist, der Takt wird automatisch erkannt. Es gibt Punkte, Serie, Genauigkeit und Ränge von Warm-up bis Legende. Volle Energie startet den Beast Mode mit doppelten Punkten. Dunkel mit Neonfarben, ähnlich wie Guitar Hero oder Just Dance.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#070c1b">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#070c1b">
 <style>
-:root{color-scheme:dark;--ink:#eef3ff;--dim:#a9b6da;--p:#111a33;--l:#2b3860;--go:#3dffa2}
-*{box-sizing:border-box;min-width:0}html,body{height:100%}
-body{margin:0;background:#070c1b;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
-main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;max-width:1080px;margin:auto;padding:16px;min-height:100%;align-items:start}
-#stage{position:sticky;top:16px;height:calc(100vh - 32px);max-height:960px;aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#04060f;box-shadow:0 0 0 3px var(--l)}
-canvas{width:100%;height:100%;display:block}
-#play{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:22px;background:none;display:grid;place-items:center;cursor:pointer}
-#play span{padding:20px 30px;border-radius:18px;background:var(--go);color:#04130c;font-size:21px;font-weight:900;box-shadow:0 8px 40px #000a}
-.play #play span{display:none}
-#msg{position:absolute;left:16px;right:16px;bottom:24px;margin:0;padding:16px;border-radius:14px;background:#111a33;font-weight:600;font-size:17px;text-align:center}#msg.err{background:#ffd84a;color:#1a1400}#msg[hidden]{display:none}
-h1{font-size:34px;line-height:1.05;font-weight:900;margin:8px 0 20px}
-fieldset{border:0;margin:0 0 22px;padding:0}legend,.lab{font-weight:800;padding:0;margin-bottom:8px;display:block}
-.g{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
-.g label{position:relative;display:block}.g input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
-.g span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px 10px;border-radius:12px;background:var(--p);font-weight:600}
-.g input:checked+span{background:var(--go);color:#04130c;font-weight:800}.g input:focus-visible+span,button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
-button{font:inherit;font-weight:800;min-height:48px;border:0;border-radius:12px;padding:0 18px;background:var(--p);color:var(--ink);cursor:pointer}
-button:disabled{opacity:.45}.main{background:var(--go);color:#04130c}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.main{flex:1 1 170px}#own{background:#0c1328;border-radius:14px;padding:14px;margin-top:10px}#own[hidden]{display:none}
-input[type=text]{width:100%;min-height:48px;border-radius:12px;border:2px solid var(--l);background:#0c1328;color:var(--ink);font:inherit;padding:0 14px}
-input[type=range]{width:100%;height:44px;accent-color:var(--go);margin:0}.dim{color:var(--dim);font-size:14px}
-#st{min-height:24px;margin:12px 0 0}.chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:22px;height:22px;accent-color:var(--go)}
-@media(max-width:720px){main{grid-template-columns:minmax(0,1fr);gap:16px}#stage{position:relative;top:0;height:auto;max-height:none;width:min(100%,46vh);margin:auto}
-.play #stage{position:fixed;inset:0;z-index:9;width:100%;height:100%;aspect-ratio:auto;border-radius:0;margin:0}.play canvas{object-fit:contain}}
-</style></head><body>
-<main><div id="stage"><canvas id="c" width="1080" height="1920"></canvas><p id="msg" hidden></p><button id="play" ><span id="pl">Kamera starten</span></button></div>
-<div><h1>Rep Beat</h1>
+:root{color-scheme:dark;--ink:#eef3ff;--dim:#a9b6da;--p:#14203f;--k:#3dffa2;--c:#3dffa2}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
+body{margin:0;background:#070c1b;color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif;overflow-x:clip}
+#bg{position:fixed;inset:-40px;z-index:-1;background:#070c1b center/cover;filter:blur(26px) brightness(.4)}
+main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;max-width:1180px;margin:auto;padding:18px 16px 40px;align-items:start}
+#wrap{position:sticky;top:18px;height:min(calc(100vh - 36px),900px);aspect-ratio:9/16;max-width:100%}
+#cookie{position:absolute;left:50%;top:61%;translate:-50% 0;padding:20px 30px;border-radius:18px;color:#04130c;background:var(--k);font-size:21px;font-weight:900;white-space:nowrap;box-shadow:0 8px 40px #000a}.play #cookie{display:none}#quit{display:none}.play #quit{display:block}
+#cookie:active{filter:brightness(1.2)}h1{font-size:32px;line-height:1.08;font-weight:900;margin:0;overflow-wrap:anywhere}section>p{margin:4px 0 12px}
+.dim,small{color:var(--dim)}fieldset{border:0;margin:0 0 16px;padding:0}legend,.lab{font-weight:800;padding:0;margin-bottom:7px;display:block}
+.g{display:flex;flex-wrap:wrap;gap:8px}.g label{position:relative;flex:1 1 auto}.g input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.g span{display:grid;place-items:center;min-height:46px;padding:4px 14px;border-radius:10px;background:var(--p);font-weight:600}.g input:checked+span{background:var(--c);color:#04130c;font-weight:800}
+button,.g span{touch-action:manipulation}:is(button,input):focus-visible,.g input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
+button{font:inherit;font-weight:800;color:var(--ink);border:0;cursor:pointer}.b{min-height:46px;border-radius:10px;padding:0 16px;background:var(--p)}.hot{background:var(--k);color:#04130c}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#find{width:100%;min-height:46px;border-radius:10px;border:2px solid #2b3860;background:#0c1328;color:var(--ink);font:inherit;padding:0 14px}
+#list{list-style:none;margin:10px 0 14px;max-height:470px;overflow-y:auto!important;padding:0;display:grid;gap:8px;overflow:hidden}#list li{padding-left:34px}#list li.sel{padding-left:0}
+#list button{width:calc(100% + 24px);display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;padding:8px 44px 8px 8px;border-radius:14px;background:#14203fdd;font-weight:400}
+#list .sel button{background:var(--k);color:#04130c}#list .sel small{color:#0b3a26}.art{width:62px;height:62px;border-radius:10px;background:center/cover;background-color:hsl(var(--h,150) 75% 52%);display:block}
+#list b,#list small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list b{font-weight:800;font-size:17px}#list small{font-size:13px}.none{padding:20px 0!important}
+em{font:900 14px/1 Inter,sans-serif}.rSS,.rS{color:#ffd23f}.rA{color:#7dff6b}.rB{color:#35d6ff}.rC{color:#d59bff}.rD{color:#ff7a7a}.sel em{color:#04130c}
+input[type=range]{width:100%;height:44px;accent-color:var(--k);margin:0}.chk{display:flex;gap:10px;align-items:center;min-height:42px}.chk input{width:22px;height:22px;accent-color:var(--k)}
+#tune{background:#0c1328;border-radius:14px;padding:14px;margin-bottom:16px}#st{min-height:22px;margin:10px 0 0}
+#err{position:fixed;left:16px;right:16px;bottom:16px;z-index:12;margin:auto;max-width:560px;padding:16px;border-radius:14px;background:#ffd23f;color:#1a1400;font-weight:600}
+#stage{position:relative;height:100%;border-radius:22px;overflow:hidden;background:#04060f;box-shadow:0 0 0 3px #2b3860}.play #stage{position:fixed;inset:0;z-index:9;border-radius:0}canvas{width:100%;height:100%;object-fit:contain;display:block}
+#quit{position:absolute;left:12px;top:12px;min-width:46px;min-height:46px;border-radius:50%;background:#0009;font-size:20px}
+#msg{position:absolute;left:16px;right:16px;top:45%;margin:auto;max-width:480px;padding:18px;border-radius:14px;background:var(--p);font-weight:800;font-size:18px;text-align:center}
+#who{flex:1 1 150px;min-height:46px;border-radius:10px;border:2px solid #2b3860;background:#0c1328;color:var(--ink);font:inherit;padding:0 14px}
+#board{position:fixed;inset:0;z-index:11;background:#070c1b;overflow:auto;padding:20px 16px}#board>div{max-width:620px;margin:auto}h2{flex:1;margin:0;font-size:28px;font-weight:900}#bl{list-style:none;padding:0;display:grid;gap:6px}#bl li{display:flex;gap:12px;align-items:center;background:var(--p);border-radius:12px;padding:10px 14px}#bl li.me{background:#17503d}#bl span{flex:1;font-weight:800;overflow-wrap:anywhere}#bl small{display:block;font-weight:400}#bl strong{font-variant-numeric:tabular-nums}
+#res{position:fixed;inset:0;z-index:10;background:#070c1b;overflow:auto;display:grid;place-items:center;padding:20px 16px}#res>div{width:min(100%,460px);text-align:center}
+#rk{font:900 clamp(48px,15vw,76px)/1.1 Inter,sans-serif}#rs{font:900 52px/1.1 Inter,sans-serif}#rr{color:#ffd23f;font-weight:800;min-height:24px;margin:4px 0}
+dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}dl div{background:var(--p);border-radius:12px;padding:10px 6px}dt{color:var(--dim);font-size:13px}dd{margin:0;font-weight:900;font-size:22px}#res .b{flex:1 1 130px;min-height:54px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);gap:12px}#wrap{position:static;height:auto;width:min(100%,38vh);margin:auto}}
+#cookie{position:absolute;left:50%;top:61%;translate:-50% 0;padding:20px 30px;border-radius:18px;color:#04130c;background:var(--k);font-size:21px;font-weight:900;white-space:nowrap;box-shadow:0 8px 40px #000a}.play #cookie{display:none}#quit{display:none}.play #quit{display:block}
+</style></head><body><div id="bg"></div>
+<main><div id="wrap"><div id="stage"><canvas id="c" width="1080" height="1920"></canvas><button id="cookie">Kamera starten</button><p id="msg" hidden></p><button id="quit" aria-label="Beenden">✕</button></div></div>
+<section><h1 id="nm"></h1><p id="by" class="dim"></p><p id="hi"></p><p class="dim">Triff im Takt und lade die Energie links am Rand. Ist sie voll, startet der Beast Mode: 8 Sekunden doppelte Punkte.</p>
 <fieldset><legend>Übung</legend><div class="g" id="exs"></div></fieldset>
-<fieldset><legend>Song</legend><div class="g" id="songs"></div>
-<div id="own" hidden><div class="row"><button id="pick">Datei wählen</button><span id="fn" class="dim">MP3, WAV oder M4A von deinem Gerät</span></div><input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
-<div id="tune" hidden><label class="lab" for="off" style="margin:14px 0 0">Start im Song: <span id="offv">0:00</span></label><input type="range" id="off" min="0" max="100" step="1" value="0">
-<div class="row"><b id="bpm"></b><button id="half">Halbes Tempo</button><button id="dbl">Doppeltes Tempo</button></div>
-<label class="lab" for="nud" style="margin:12px 0 0">Takt verschieben: <span id="nudv">0 ms</span></label><input type="range" id="nud" min="-250" max="250" step="10" value="0"></div></div></fieldset>
-<fieldset><legend>So stellst du dich hin</legend><p style="margin:0">Handy aufrecht hinstellen, zwei bis drei Meter Abstand, Körper von vorn. Das Bild bleibt auf deinem Gerät.</p></fieldset>
-<fieldset><legend>Level</legend><div class="g" id="lvls"></div></fieldset>
+<fieldset><legend>Song</legend><div class="row"><button id="add" class="b hot">Songs hinzufügen</button><button id="rnd" class="b">Zufall</button><button id="stopm" class="b">Musik aus</button></div><input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" multiple hidden>
+<p id="st" role="status" class="dim"></p><input id="find" type="search" placeholder="Song suchen" aria-label="Song suchen"><ul id="list"></ul>
+<div id="tune" hidden><b>Takt passt nicht?</b><div class="row" style="margin:8px 0"><button id="half" class="b">Halbes Tempo</button><button id="dbl" class="b">Doppeltes Tempo</button></div><label for="nud">Verschieben: <span id="nudv">0 ms</span></label><input type="range" id="nud" min="-250" max="250" step="10" value="0"><button id="del" class="b">Song entfernen</button></div>
+<label class="lab" for="vol" style="margin:14px 0 0">Lautstärke</label><input type="range" id="vol" min="0" max="100" value="85"><label class="chk"><input type="checkbox" id="auto">Playlist automatisch weiterspielen</label></fieldset>
+<fieldset><legend>Schwierigkeit</legend><div class="g" id="lvls"></div></fieldset>
+<fieldset><legend>Zusatz-Modi <span id="mul" class="dim"></span></legend><div class="g" id="mods"><label><input type="checkbox" id="easy"><span>Entspannt</span></label><label><input type="checkbox" id="hid"><span>Versteckt</span></label><label><input type="checkbox" id="fine"><span>Präzise</span></label><label><input type="checkbox" id="one"><span>Ein Leben</span></label></div><p class="dim" style="margin:6px 0 0">Entspannt: mehr Zeit. Versteckt: Noten verblassen. Präzise: strengeres Timing. Ein Leben: ein Fehler beendet die Runde.</p></fieldset>
 <fieldset><legend>Länge</legend><div class="g" id="lens"></div></fieldset>
-<fieldset><label class="lab" for="title">Titel</label><input type="text" id="title" maxlength="18" value="REP BEAT"><label class="chk"><input type="checkbox" id="cue" checked>Signalton bei jeder Wiederholung</label></fieldset>
-<div class="row"><button class="main" id="go">Los geht’s</button><button id="new">Neuer Ablauf</button></div>
-<p id="st" role="status" class="dim"></p></div></main>
-<script src="engine.js"></script><script src="audio.js"></script><script src="tracker.js"></script><script src="app.js"></script><script>navigator.serviceWorker?.register('sw.js').catch(()=>{})</script></body></html>
+<fieldset><legend>Bestenliste</legend><label class="dim" for="who">Dein Name</label><div class="row"><input type="text" id="who" maxlength="16" autocomplete="nickname"><button id="bopen" class="b">Bestenliste öffnen</button></div></fieldset>
+<label class="chk"><input type="checkbox" id="cue">Signalton im Takt</label><button id="inst" class="b hot" hidden>App installieren</button>
+<p class="dim">Handy aufrecht hinstellen, zwei bis drei Meter Abstand, Körper von vorn. Kamerabild und Musikdateien bleiben auf deinem Gerät. In die Online-Bestenliste gehen nur Name, Songtitel und Ergebnis.</p></section></main>
+<div id="board" role="dialog" aria-label="Bestenliste" hidden><div><div class="row"><h2>Bestenliste</h2><button id="bx" class="b">Schließen</button></div><p><b id="bn"></b> <span id="bt" class="dim"></span></p><label class="chk"><input type="checkbox" id="ball">Alle Songs</label><ol id="bl"></ol></div></div>
+<div id="res" hidden><div><div id="rn" class="dim"></div><div id="rk"></div><p id="dead" hidden>Ein Leben verbraucht</p><div id="rs"></div><p id="rr"></p><dl id="rd"></dl><div class="row"><button id="nx" class="b hot">Nächster Song</button><button id="ag" class="b">Nochmal</button><button id="mn" class="b">Songauswahl</button></div></div></div><p id="err" role="alert" hidden></p>
+<script src="engine.js"></script><script src="audio.js"></script><script src="tracker.js"></script><script src="config.js"></script><script src="app.js"></script><script>navigator.serviceWorker?.register('sw.js').catch(()=>{})</script></body></html>
