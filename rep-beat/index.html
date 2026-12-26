@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <title>Rep Beat</title>
-<meta name="claude:search" content="Rhythmusspiel mit Kamera: Der Körper wird live erkannt, Noten laufen auf einer Neon-Bahn heran und werden mit Kniebeugen, Liegestützen, Hampelmann, Boxen oder Kniehebern im Takt getroffen. Eigene Songs kommen in eine Playlist, der Takt wird automatisch erkannt. Es gibt Punkte, Serie, Genauigkeit und Ränge von Warm-up bis Legende. Volle Energie startet den Beast Mode mit doppelten Punkten. Dunkel mit Neonfarben, ähnlich wie Guitar Hero oder Just Dance.">
+<meta name="claude:search" content="Rhythmusspiel mit Kamera: Der Körper wird live erkannt, Noten laufen auf einer Neon-Bahn heran und werden mit Kniebeugen, Liegestützen, Hampelmann, Boxen oder Kniehebern im Takt getroffen. Eigene Songs kommen in eine Playlist, der Takt wird automatisch erkannt. Es gibt Punkte, Serie, Genauigkeit und Ränge von Warm-up bis Legende. Volle Leiste startet den Beast Mode mit doppelten Punkten. Ablauf: Library, Modus, Einstellen. Dunkel mit Neonfarben, ähnlich wie Guitar Hero oder Just Dance.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#070c1b">
@@ -18,8 +18,8 @@ main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;max-width:11
 .g span{display:grid;place-items:center;min-height:46px;padding:4px 14px;border-radius:10px;background:var(--p);font-weight:600}.g input:checked+span{background:var(--c);color:#04130c;font-weight:800}
 button,.g span{touch-action:manipulation}:is(button,input):focus-visible,.g input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
 button{font:inherit;font-weight:800;color:var(--ink);border:0;cursor:pointer}.b{min-height:46px;border-radius:10px;padding:0 16px;background:var(--p)}.hot{background:var(--k);color:#04130c}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#find{width:100%;min-height:46px;border-radius:10px;border:2px solid #2b3860;background:#0c1328;color:var(--ink);font:inherit;padding:0 14px}
-#list{list-style:none;margin:10px 0 14px;max-height:470px;overflow-y:auto!important;padding:0;display:grid;gap:8px;overflow:hidden}#list li{padding-left:34px}#list li.sel{padding-left:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#find{width:100%;margin-top:12px;min-height:46px;border-radius:10px;border:2px solid #2b3860;background:#0c1328;color:var(--ink);font:inherit;padding:0 14px}
+#list{list-style:none;margin:10px 0 14px;padding:0;display:grid;gap:8px;overflow:hidden}#list li{padding-left:34px}#list li.sel{padding-left:0}
 #list button{width:calc(100% + 24px);display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;padding:8px 44px 8px 8px;border-radius:14px;background:#14203fdd;font-weight:400}
 #list .sel button{background:var(--k);color:#04130c}#list .sel small{color:#0b3a26}.art{width:62px;height:62px;border-radius:10px;background:center/cover;background-color:hsl(var(--h,150) 75% 52%);display:block}
 #list b,#list small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list b{font-weight:800;font-size:17px}#list small{font-size:13px}.none{padding:20px 0!important}
@@ -30,26 +30,34 @@ input[type=range]{width:100%;height:44px;accent-color:var(--k);margin:0}.chk{dis
 #stage{position:relative;height:100%;border-radius:22px;overflow:hidden;background:#04060f;box-shadow:0 0 0 3px #2b3860}.play #stage{position:fixed;inset:0;z-index:9;border-radius:0}canvas{width:100%;height:100%;object-fit:contain;display:block}
 #quit{position:absolute;left:12px;top:12px;min-width:46px;min-height:46px;border-radius:50%;background:#0009;font-size:20px}
 #msg{position:absolute;left:16px;right:16px;top:45%;margin:auto;max-width:480px;padding:18px;border-radius:14px;background:var(--p);font-weight:800;font-size:18px;text-align:center}
-#who{flex:1 1 150px;min-height:46px;border-radius:10px;border:2px solid #2b3860;background:#0c1328;color:var(--ink);font:inherit;padding:0 14px}
+#who{width:100%;min-height:46px;border-radius:10px;border:2px solid #2b3860;background:#0c1328;color:var(--ink);font:inherit;padding:0 14px}
 #board{position:fixed;inset:0;z-index:11;background:#070c1b;overflow:auto;padding:20px 16px}#board>div{max-width:620px;margin:auto}h2{flex:1;margin:0;font-size:28px;font-weight:900}#bl{list-style:none;padding:0;display:grid;gap:6px}#bl li{display:flex;gap:12px;align-items:center;background:var(--p);border-radius:12px;padding:10px 14px}#bl li.me{background:#17503d}#bl span{flex:1;font-weight:800;overflow-wrap:anywhere}#bl small{display:block;font-weight:400}#bl strong{font-variant-numeric:tabular-nums}
 #res{position:fixed;inset:0;z-index:10;background:#070c1b;overflow:auto;display:grid;place-items:center;padding:20px 16px}#res>div{width:min(100%,460px);text-align:center}
 #rk{font:900 clamp(48px,15vw,76px)/1.1 Inter,sans-serif}#rs{font:900 52px/1.1 Inter,sans-serif}#rr{color:#ffd23f;font-weight:800;min-height:24px;margin:4px 0}
 dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}dl div{background:var(--p);border-radius:12px;padding:10px 6px}dt{color:var(--dim);font-size:13px}dd{margin:0;font-weight:900;font-size:22px}#res .b{flex:1 1 130px;min-height:54px}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);gap:12px}#wrap{position:static;height:auto;width:min(100%,38vh);margin:auto}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);gap:12px}#wrap{position:static;aspect-ratio:auto;width:100%;height:300px}body:not(.play) canvas{object-fit:cover;object-position:50% 44%}body:not(.play) #cookie{top:71%}}
 #cookie{position:absolute;left:50%;top:61%;translate:-50% 0;padding:20px 30px;border-radius:18px;color:#04130c;background:var(--k);font-size:21px;font-weight:900;white-space:nowrap;box-shadow:0 8px 40px #000a}.play #cookie{display:none}#quit{display:none}.play #quit{display:block}
-</style></head><body><div id="bg"></div>
+header,#v-lib,#v-mode,#cur,#st{max-width:760px;margin-inline:auto;padding-inline:16px}header{display:flex;gap:14px;align-items:center;padding-top:18px}#v-lib,#v-mode{padding-bottom:40px;padding-top:10px}
+#cur{display:flex;gap:14px;align-items:center;margin-top:10px}#cur b,#cur small{display:block;overflow-wrap:anywhere}#cur b{font-size:20px;font-weight:900}#cur .art{flex:none}
+#exs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}#exs button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;text-align:left;min-height:88px;padding:14px 18px;border-radius:16px;background:var(--p)}#exs b{font-size:22px;font-weight:900}#exs small{font-weight:400;grid-column:1}#exs em{grid-row:1/3;grid-column:2}#exs .sel{box-shadow:inset 0 0 0 3px var(--k)}
+[data-view=set]>:is(header,#cur,#st){max-width:1180px}.play>header,.play>#cur,.play>#st{display:none}</style></head><body><div id="bg"></div>
+<header><button id="back" class="b" hidden>Zurück</button><h1 id="vt">Library</h1></header>
+<p id="st" role="status" class="dim"></p>
+<div id="cur" hidden><i id="ca" class="art"></i><div><b id="nm"></b><small id="by"></small></div></div>
+<section id="v-lib"><div class="row"><button id="add" class="b hot">Songs hinzufügen</button><button id="rnd" class="b">Zufall</button><button id="stopm" class="b">Musik aus</button><button id="bopen" class="b">Bestenliste</button></div><input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" multiple hidden>
+<input id="find" type="search" placeholder="Song suchen" aria-label="Song suchen"><ul id="list"></ul>
+<label class="chk"><input type="checkbox" id="auto">Playlist automatisch weiterspielen</label><button id="inst" class="b hot" hidden>App installieren</button></section>
+<section id="v-mode" hidden><div id="exs"></div></section>
 <main><div id="wrap"><div id="stage"><canvas id="c" width="1080" height="1920"></canvas><button id="cookie">Kamera starten</button><p id="msg" hidden></p><button id="quit" aria-label="Beenden">✕</button></div></div>
-<section><h1 id="nm"></h1><p id="by" class="dim"></p><p id="hi"></p><p class="dim">Triff im Takt und lade die Energie links am Rand. Ist sie voll, startet der Beast Mode: 8 Sekunden doppelte Punkte.</p>
-<fieldset><legend>Übung</legend><div class="g" id="exs"></div></fieldset>
-<fieldset><legend>Song</legend><div class="row"><button id="add" class="b hot">Songs hinzufügen</button><button id="rnd" class="b">Zufall</button><button id="stopm" class="b">Musik aus</button></div><input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" multiple hidden>
-<p id="st" role="status" class="dim"></p><input id="find" type="search" placeholder="Song suchen" aria-label="Song suchen"><ul id="list"></ul>
-<div id="tune" hidden><b>Takt passt nicht?</b><div class="row" style="margin:8px 0"><button id="half" class="b">Halbes Tempo</button><button id="dbl" class="b">Doppeltes Tempo</button></div><label for="nud">Verschieben: <span id="nudv">0 ms</span></label><input type="range" id="nud" min="-250" max="250" step="10" value="0"><button id="del" class="b">Song entfernen</button></div>
-<label class="lab" for="vol" style="margin:14px 0 0">Lautstärke</label><input type="range" id="vol" min="0" max="100" value="85"><label class="chk"><input type="checkbox" id="auto">Playlist automatisch weiterspielen</label></fieldset>
+<section id="v-set" hidden><p id="hi"></p>
 <fieldset><legend>Schwierigkeit</legend><div class="g" id="lvls"></div></fieldset>
 <fieldset><legend>Zusatz-Modi <span id="mul" class="dim"></span></legend><div class="g" id="mods"><label><input type="checkbox" id="easy"><span>Entspannt</span></label><label><input type="checkbox" id="hid"><span>Versteckt</span></label><label><input type="checkbox" id="fine"><span>Präzise</span></label><label><input type="checkbox" id="one"><span>Ein Leben</span></label></div><p class="dim" style="margin:6px 0 0">Entspannt: mehr Zeit. Versteckt: Noten verblassen. Präzise: strengeres Timing. Ein Leben: ein Fehler beendet die Runde.</p></fieldset>
 <fieldset><legend>Länge</legend><div class="g" id="lens"></div></fieldset>
-<fieldset><legend>Bestenliste</legend><label class="dim" for="who">Dein Name</label><div class="row"><input type="text" id="who" maxlength="16" autocomplete="nickname"><button id="bopen" class="b">Bestenliste öffnen</button></div></fieldset>
-<label class="chk"><input type="checkbox" id="cue">Signalton im Takt</label><button id="inst" class="b hot" hidden>App installieren</button>
+<fieldset><legend>Kamera</legend><div class="g" id="cams"></div><p class="dim" style="margin:6px 0 0">Vorne: du siehst dich im Spiel. Hinten: meist schärfer, aber der Bildschirm zeigt von dir weg.</p></fieldset>
+<fieldset><legend>Ton</legend><label class="dim" for="vol">Lautstärke</label><input type="range" id="vol" min="0" max="100" value="85"><label class="chk"><input type="checkbox" id="cue">Signalton im Takt</label></fieldset>
+<div id="tune" hidden><b>Takt passt nicht?</b><div class="row" style="margin:8px 0"><button id="half" class="b">Halbes Tempo</button><button id="dbl" class="b">Doppeltes Tempo</button></div><label for="nud">Verschieben: <span id="nudv">0 ms</span></label><input type="range" id="nud" min="-250" max="250" step="10" value="0"><button id="del" class="b">Song entfernen</button></div>
+<fieldset><label class="lab" for="who">Dein Name für die Bestenliste</label><input type="text" id="who" maxlength="16" autocomplete="nickname"></fieldset>
+<p class="dim">Treffer füllen die Leiste oben links. Ist sie voll, startet der Beast Mode: 8 Sekunden doppelte Punkte.</p>
 <p class="dim">Handy aufrecht hinstellen, zwei bis drei Meter Abstand, Körper von vorn. Kamerabild und Musikdateien bleiben auf deinem Gerät. In die Online-Bestenliste gehen nur Name, Songtitel und Ergebnis.</p></section></main>
 <div id="board" role="dialog" aria-label="Bestenliste" hidden><div><div class="row"><h2>Bestenliste</h2><button id="bx" class="b">Schließen</button></div><p><b id="bn"></b> <span id="bt" class="dim"></span></p><label class="chk"><input type="checkbox" id="ball">Alle Songs</label><ol id="bl"></ol></div></div>
 <div id="res" hidden><div><div id="rn" class="dim"></div><div id="rk"></div><p id="dead" hidden>Ein Leben verbraucht</p><div id="rs"></div><p id="rr"></p><dl id="rd"></dl><div class="row"><button id="nx" class="b hot">Nächster Song</button><button id="ag" class="b">Nochmal</button><button id="mn" class="b">Songauswahl</button></div></div></div><p id="err" role="alert" hidden></p>

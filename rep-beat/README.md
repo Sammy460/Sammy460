@@ -5,7 +5,7 @@ Rhythmusspiel mit deinem Körper: Die Kamera erkennt dich live, du triffst die N
 **[RepBeat.apk für Android herunterladen](https://github.com/Sammy460/Sammy460/releases/download/repbeat-latest/RepBeat.apk)**
 
 1. Datei auf dem Handy öffnen und die Installation erlauben.
-2. App starten, Übung und Song wählen, auf **Kamera starten** tippen, Kamera erlauben.
+2. App starten, Song antippen, Modus wählen, einstellen, auf **Kamera starten** tippen, Kamera erlauben.
 3. Handy hinstellen, zwei bis drei Meter Abstand, los.
 
 Eigene Musik: **Songs hinzufügen** (MP3, M4A, WAV). Der Takt wird automatisch erkannt. Kamerabild und Musikdateien bleiben auf dem Gerät.
