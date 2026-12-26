@@ -129,8 +129,9 @@ class MainActivity : Activity() {
         web.evaluateJavascript("self.repBack?.()") { if (it != "true") finish() }
     }
 
-    override fun onPause() {
-        super.onPause()
+    // Nicht in onPause: Die Kamera-Abfrage pausiert die App und würde sonst die Runde abbrechen
+    override fun onStop() {
+        super.onStop()
         web.evaluateJavascript("self.repBack?.(1)", null)
     }
 
