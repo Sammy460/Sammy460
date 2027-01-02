@@ -14,6 +14,7 @@ import android.os.Bundle;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -36,6 +37,8 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_TEXT = "Nimm dir ein Beispiel an Sam";
     private static final int HOLD_MS = 5000;
     private static final int KEYPAD_TIMEOUT_MS = 15000;
+    private static final int MAX_WRONG = 5;
+    private static final int WRONG_WAIT_MS = 60000;
     private static final int COME_BACK_MS = 1000;
     private static final int UNINSTALL_DELAY_MS = 500;
     private static final int SHIFT_MS = 60000;
@@ -50,6 +53,8 @@ public class MainActivity extends Activity {
     private TextView dots;
     private TextView pcAddress;
     private String typed = "";
+    private int wrong;
+    private long blockedUntil;
     private int shift;
     private UnlockServer server;
 
@@ -211,10 +216,31 @@ public class MainActivity extends Activity {
                     + "auf 2 tippen und „Über anderen Apps einblenden“ erlauben.", 15));
             box.addView(overlay);
         }
+        if (Build.MANUFACTURER.equalsIgnoreCase("Xiaomi")) {
+            Button xiaomi = new Button(this);
+            xiaomi.setText("Xiaomi-Erlaubnis öffnen");
+            xiaomi.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { openXiaomiPermissions(); }
+            });
+            box.addView(label("Nur bei Xiaomi nötig: „Pop-ups im Hintergrund öffnen“ und "
+                    + "„Auf dem Sperrbildschirm anzeigen“ erlauben.", 15));
+            box.addView(xiaomi);
+        }
         box.addView(lock);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(box);
         setContentView(scroll);
+    }
+
+    /** Xiaomi sperrt das Zurückspringen zusätzlich über eine eigene Erlaubnis-Seite. */
+    private void openXiaomiPermissions() {
+        try {
+            startActivity(new Intent("miui.intent.action.APP_PERM_EDITOR")
+                    .putExtra("extra_pkgname", getPackageName()));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName())));
+        }
     }
 
     /** Beim Bauen vorgegebene PIN (siehe build.sh), sonst leer. */
@@ -358,11 +384,21 @@ public class MainActivity extends Activity {
             return;
         }
         restartKeypadTimeout();
+        if (SystemClock.elapsedRealtime() < blockedUntil) {
+            typed = "";
+            dots.setText("Bitte 1 Minute warten");
+            return;
+        }
         typed = key.equals("Löschen") ? "" : typed + key;
         if (typed.length() == 4) {
             if (typed.equals(prefs.getString("pin", ""))) {
+                wrong = 0;
                 unlock();
                 return;
+            }
+            if (++wrong >= MAX_WRONG) {
+                wrong = 0;
+                blockedUntil = SystemClock.elapsedRealtime() + WRONG_WAIT_MS;
             }
             typed = "";
             dots.setText("Falsche PIN");
