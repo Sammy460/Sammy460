@@ -8,7 +8,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.net.Uri;
@@ -26,6 +25,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -34,7 +34,7 @@ import android.widget.TextView;
 
 /** Zeigt dauerhaft einen Text und sperrt das Handy, bis die PIN eingegeben wird. */
 public class MainActivity extends Activity {
-    private static final String DEFAULT_TEXT = "Nimm dir ein Beispiel an Sam";
+    static final String DEFAULT_TEXT = "Nimm dir ein Beispiel an Sam";
     private static final int HOLD_MS = 5000;
     private static final int KEYPAD_TIMEOUT_MS = 15000;
     private static final int MAX_WRONG = 5;
@@ -42,7 +42,9 @@ public class MainActivity extends Activity {
     private static final int COME_BACK_MS = 1000;
     private static final int UNINSTALL_DELAY_MS = 500;
     private static final int SHIFT_MS = 60000;
-    private static final int INK = Color.rgb(26, 19, 0);
+    private static final int GLITCH_MS = 3500;
+    private static final int GREEN = Color.rgb(0, 255, 102);
+    private static final int RED = Color.rgb(255, 0, 51);
 
     private final Handler handler = new Handler();
     private SharedPreferences prefs;
@@ -63,6 +65,15 @@ public class MainActivity extends Activity {
     };
     private final Runnable closeKeypad = new Runnable() {
         @Override public void run() { hideKeypad(); }
+    };
+    /** Lässt den Text alle paar Sekunden kurz rot zucken. */
+    private final Runnable glitch = new Runnable() {
+        @Override public void run() {
+            boolean on = message.getCurrentTextColor() == GREEN;
+            message.setTextColor(on ? RED : GREEN);
+            message.setScaleX(on ? 1.06f : 1f);
+            handler.postDelayed(this, on ? 150 : GLITCH_MS);
+        }
     };
     /** Holt die gesperrte Anzeige zurück, wenn jemand sie verlassen hat. */
     private final Runnable comeBack = new Runnable() {
@@ -88,14 +99,18 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        prefs = getSharedPreferences("anzeige", MODE_PRIVATE);
+        prefs = prefs(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (shouldLock(this)) showMessage(); else showSetup();
     }
 
     /** Gesperrt bleibt gesperrt, auch nach dem Aus- und Einschalten. */
     static boolean shouldLock(Context c) {
-        return c.getSharedPreferences("anzeige", MODE_PRIVATE).getBoolean("locked", false);
+        return prefs(c).getBoolean("locked", false);
+    }
+
+    static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("anzeige", MODE_PRIVATE);
     }
 
     @Override protected void onResume() {
@@ -139,6 +154,8 @@ public class MainActivity extends Activity {
     private void showSetup() {
         locked = false;
         stopServer();
+        HourlyReceiver.cancel(this);
+        Announcer.stop();
         handler.removeCallbacksAndMessages(null);
         prefs.edit().putBoolean("locked", false).apply();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
@@ -155,6 +172,16 @@ public class MainActivity extends Activity {
         pin.setFilters(new InputFilter[] {new InputFilter.LengthFilter(4)});
         pin.setText(prefs.getString("pin", defaultPin()));
 
+        final CheckBox hourly = checkBox("Jede volle Stunde laut ansagen", prefs.getBoolean("hourly", true));
+        final CheckBox night = checkBox("Auch nachts (22 bis 8 Uhr)", prefs.getBoolean("night", false));
+        Button test = new Button(this);
+        test.setText("Ansage testen (laut!)");
+        test.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new Announcer(MainActivity.this, text.getText().toString(), null).start();
+            }
+        });
+
         Button lock = new Button(this);
         lock.setText("3. Sperren und anzeigen");
         lock.setOnClickListener(new View.OnClickListener() {
@@ -166,7 +193,8 @@ public class MainActivity extends Activity {
                     return;
                 }
                 String t = text.getText().toString().trim();
-                prefs.edit().putString("text", t.isEmpty() ? DEFAULT_TEXT : t).putString("pin", code).apply();
+                prefs.edit().putString("text", t.isEmpty() ? DEFAULT_TEXT : t).putString("pin", code)
+                        .putBoolean("hourly", hourly.isChecked()).putBoolean("night", night.isChecked()).apply();
                 InputMethodManager ime = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
                 ime.hideSoftInputFromWindow(v.getWindowToken(), 0);
                 showMessage();
@@ -189,6 +217,9 @@ public class MainActivity extends Activity {
 
         box.addView(label("Text", 16));
         box.addView(text);
+        box.addView(hourly);
+        box.addView(night);
+        box.addView(test);
         box.addView(label("PIN zum Freigeben (4 Ziffern)", 16));
         box.addView(pin);
         box.addView(label(pcHint(), 15));
@@ -228,6 +259,7 @@ public class MainActivity extends Activity {
         }
         box.addView(lock);
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Color.BLACK);
         scroll.addView(box);
         setContentView(scroll);
     }
@@ -257,15 +289,18 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[] {Color.rgb(255, 77, 109), Color.rgb(255, 210, 63)}));
+        root.setBackgroundColor(Color.BLACK);
+        root.addView(new MatrixView(this, dp(16)), new FrameLayout.LayoutParams(-1, -1));
         String text = prefs.getString("text", DEFAULT_TEXT);
         message = label(text, 16);
         message.setTextSize(TypedValue.COMPLEX_UNIT_PX, messageSize(text));
-        message.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        message.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        message.setShadowLayer(dp(14), 0, 0, Color.BLACK);
         message.setGravity(Gravity.CENTER);
         message.setPadding(dp(24), dp(24), dp(24), dp(24));
         root.addView(message, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(status("> ZUGRIFF VERWEIGERT"), new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        root.addView(status("> SYSTEM GESPERRT_"), new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         root.setOnTouchListener(new View.OnTouchListener() {
             @Override public boolean onTouch(View v, MotionEvent e) {
                 int action = e.getActionMasked();
@@ -283,7 +318,9 @@ public class MainActivity extends Activity {
         root.addView(keypad, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         handler.postDelayed(moveText, SHIFT_MS);
+        handler.postDelayed(glitch, GLITCH_MS);
         startServer();
+        HourlyReceiver.schedule(this);
     }
 
     private void startServer() {
@@ -293,6 +330,16 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override public void run() { unlock(); }
                 });
+            }
+            @Override public void onAnnounce(final boolean on) {
+                prefs.edit().putBoolean("hourly", on).apply();
+                if (on) return;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { Announcer.stop(); }
+                });
+            }
+            @Override public boolean isAnnouncing() {
+                return prefs.getBoolean("hourly", true);
             }
         });
         server.start();
@@ -318,21 +365,21 @@ public class MainActivity extends Activity {
 
     private static String pcHint() {
         String url = UnlockServer.address();
-        return url == null ? "Freigeben am PC: erst WLAN einschalten."
-                : "Freigeben am PC (gleiches WLAN): im Browser " + url + " öffnen.";
+        return url == null ? "Stoppen und freigeben am PC: erst WLAN einschalten."
+                : "Stoppen und freigeben am PC (gleiches WLAN): im Browser " + url + " öffnen.";
     }
 
     /** Füllt Handy und Tablet gleich gut; längere Texte werden kleiner. */
     private float messageSize(String text) {
         float side = dp(getResources().getConfiguration().smallestScreenWidthDp);
-        return side * 0.14f * (float) Math.min(1, Math.sqrt(30.0 / text.length()));
+        return side * 0.13f * (float) Math.min(1, Math.sqrt(30.0 / text.length()));
     }
 
     private View buildKeypad() {
         LinearLayout pad = new LinearLayout(this);
         pad.setOrientation(LinearLayout.VERTICAL);
         pad.setGravity(Gravity.CENTER);
-        pad.setBackgroundColor(Color.WHITE);
+        pad.setBackgroundColor(Color.BLACK);
         pad.setClickable(true);
         dots = label("", 24);
         dots.setGravity(Gravity.CENTER);
@@ -443,10 +490,26 @@ public class MainActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
+    private CheckBox checkBox(String s, boolean checked) {
+        CheckBox b = new CheckBox(this);
+        b.setText(s);
+        b.setTextSize(16);
+        b.setChecked(checked);
+        return b;
+    }
+
+    private TextView status(String s) {
+        TextView t = label(s, 16);
+        t.setPadding(dp(16), dp(16), dp(16), dp(16));
+        t.setBackgroundColor(Color.BLACK);
+        return t;
+    }
+
     private TextView label(String s, int sp) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextColor(INK);
+        t.setTextColor(GREEN);
+        t.setTypeface(Typeface.MONOSPACE);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setPadding(0, dp(16), 0, dp(8));
         return t;

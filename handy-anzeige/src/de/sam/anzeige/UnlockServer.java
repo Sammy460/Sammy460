@@ -12,9 +12,13 @@ import java.net.Socket;
 import java.util.Collections;
 import java.util.Locale;
 
-/** Kleine Webseite im WLAN, auf der man die Sperre vom PC aus mit der PIN zurücknimmt. */
+/** Kleine Webseite im WLAN: Mit der PIN vom PC aus die Ansagen stoppen oder die Sperre zurücknehmen. */
 class UnlockServer extends Thread {
-    interface Listener { void onUnlock(); }
+    interface Listener {
+        void onUnlock();
+        void onAnnounce(boolean on);
+        boolean isAnnouncing();
+    }
 
     static final int PORT = 8080;
     private static final int MAX_WRONG = 5;
@@ -22,6 +26,7 @@ class UnlockServer extends Thread {
     private static final int MAX_WAIT_MS = 3600000;
     private static final long REQUEST_NS = 5000000000L;
     private static final int MAX_REQUEST = 8192;
+    private static final int MAX_BODY = 64;
 
     private final String pin;
     private final Listener listener;
@@ -117,9 +122,10 @@ class UnlockServer extends Thread {
             reply(client, true, "");
             return;
         }
-        // Der Browser schickt genau "pin=1234".
+        // Der Browser schickt genau "pin=1234&do=stop" (oder start, unlock).
+        int length = contentLength(head.toString());
         StringBuilder body = new StringBuilder();
-        while (body.length() < 8) {
+        while (body.length() < length) {
             int c = read(in, start);
             if (c < 0) break;
             body.append((char) c);
@@ -127,8 +133,15 @@ class UnlockServer extends Thread {
         long now = SystemClock.elapsedRealtime();
         if (now < blockedUntil) {
             reply(client, true, "Zu viele falsche PINs. Bitte warten oder am Gerät entsperren.");
-        } else if (head.toString().toLowerCase(Locale.ROOT).contains("\r\ncontent-length: 8\r\n")
-                && body.toString().equals("pin=" + pin)) {
+        } else if (body.toString().equals("pin=" + pin + "&do=stop")) {
+            wrong = 0;
+            listener.onAnnounce(false);
+            reply(client, true, "Gestoppt. Es kommen keine Ansagen mehr.");
+        } else if (body.toString().equals("pin=" + pin + "&do=start")) {
+            wrong = 0;
+            listener.onAnnounce(true);
+            reply(client, true, "Ansagen laufen wieder, jede volle Stunde.");
+        } else if (body.toString().equals("pin=" + pin + "&do=unlock")) {
             stopped = true;
             try {
                 reply(client, false, "");
@@ -145,16 +158,32 @@ class UnlockServer extends Thread {
         }
     }
 
+    /** 0, wenn die Angabe fehlt, ungültig oder zu groß ist. */
+    private static int contentLength(String head) {
+        for (String line : head.split("\r\n")) {
+            if (!line.toLowerCase(Locale.ROOT).startsWith("content-length:")) continue;
+            try {
+                int n = Integer.parseInt(line.substring(15).trim());
+                return n < 0 || n > MAX_BODY ? 0 : n;
+            } catch (NumberFormatException e) {
+                return 0;
+            }
+        }
+        return 0;
+    }
+
     private void reply(Socket client, boolean locked, String note) throws IOException {
         String html = "<!DOCTYPE html><html lang=de><meta charset=utf-8>"
                 + "<meta name=viewport content='width=device-width'><title>Handy-Anzeige</title>"
-                + "<style>body{font:20px system-ui,sans-serif;max-width:26em;margin:12vh auto;padding:0 20px;color:#1a1300}"
-                + "input,button{font:inherit;padding:12px;margin:8px 8px 0 0}input{width:7em}"
-                + "button{border:0;background:#ffd23f;cursor:pointer}</style>"
+                + "<style>body{font:20px ui-monospace,Consolas,monospace;max-width:28em;margin:10vh auto;padding:0 20px;background:#000;color:#0f6}"
+                + "input,button{font:inherit;padding:12px;margin:12px 8px 0 0;background:#000;color:#0f6;border:2px solid #0f6}input{width:7em}"
+                + "button{cursor:pointer}.stop{background:#f03;border-color:#f03;color:#fff}</style>"
                 + (locked
-                ? "<h1>Sperre ist an</h1><p>" + note + "</p><form method=post><label>PIN<br>"
+                ? "<h1>Sperre ist an</h1><p>Ansagen: " + (listener.isAnnouncing() ? "an" : "gestoppt") + "</p><p>" + note + "</p><form method=post><label>PIN<br>"
                 + "<input name=pin type=password inputmode=numeric maxlength=4 pattern='[0-9]{4}' autocomplete=off required autofocus>"
-                + "</label><button>Sperre zurücknehmen</button></form>"
+                + "</label><br><button class=stop name=do value=stop>Stopp</button>"
+                + "<button name=do value=start>Ansagen wieder an</button>"
+                + "<button name=do value=unlock>Sperre zurücknehmen</button></form>"
                 : "<h1>Sperre ist aus</h1><p>Tippe jetzt am Gerät auf OK, um die App zu löschen. Dann ist alles wie früher.</p>");
         byte[] data = html.getBytes("UTF-8");
         String head = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + data.length
