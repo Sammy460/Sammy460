@@ -2,7 +2,7 @@
 
 Android-App (ab Android 5, Handy und Tablet): zeigt dauerhaft einen Text und sperrt das Gerät, bis die PIN eingegeben wird.
 
-- Freigeben am PC: im gleichen WLAN die angezeigte Adresse (Port 8080) im Browser öffnen und die PIN eingeben. Dort lassen sich auch nur die Ansagen stoppen.
+- Freigeben am PC: im gleichen WLAN die angezeigte Adresse (Port 8080) im Browser öffnen und die PIN eingeben. Dort lässt sich der Text auch sofort laut ansagen, und die Ansagen lassen sich stoppen, auf Wunsch auf zwei Geräten gleichzeitig (gleiche PIN).
 - Freigeben am Gerät: 5 Sekunden auf den Text drücken, dann die PIN eintippen.
 - Nach der richtigen PIN ist die Sperre aus, und Android fragt, ob die App gelöscht werden soll. Mit „Abbrechen“ bleibt sie entsperrt installiert.
 - Als Start-App festgelegt, erscheint der Text nach jedem Einschalten, und Home führt zu ihm zurück. Freigegeben öffnet Home den normalen Startbildschirm.

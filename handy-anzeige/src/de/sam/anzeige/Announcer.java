@@ -18,7 +18,7 @@ import java.util.Locale;
  */
 class Announcer implements TextToSpeech.OnInitListener {
     /** Android begrenzt, wie lange ein Empfänger laufen darf. */
-    private static final int TIMEOUT_MS = 9000;
+    private static final int TIMEOUT_MS = 12000;
 
     private static Announcer current;
 

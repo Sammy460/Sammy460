@@ -17,6 +17,7 @@ class UnlockServer extends Thread {
     interface Listener {
         void onUnlock();
         void onAnnounce(boolean on);
+        void onSpeakNow();
         boolean isAnnouncing();
     }
 
@@ -27,6 +28,18 @@ class UnlockServer extends Thread {
     private static final long REQUEST_NS = 5000000000L;
     private static final int MAX_REQUEST = 8192;
     private static final int MAX_BODY = 64;
+
+    /** Schickt Ansagen und Stopp zuerst an das zweite Gerät, dann an dieses. Entsperrt wird nur dieses. */
+    private static final String BOTH = "<script>{const f=document.forms[0],o=document.getElementById('other');"
+            + "try{o.value=localStorage.other||''}catch(e){}"
+            + "f.onsubmit=async e=>{const d=e.submitter?e.submitter.value:'now',ip=o.value.trim();"
+            + "try{localStorage.other=ip}catch(x){}"
+            + "if(!ip||d==='unlock')return;e.preventDefault();"
+            + "const c=new AbortController();setTimeout(()=>c.abort(),3000);"
+            + "try{await fetch('http://'+ip+':" + PORT + "/',{method:'POST',mode:'no-cors',signal:c.signal,"
+            + "body:new URLSearchParams({pin:f.pin.value,do:d})})}"
+            + "catch(x){alert('Zweites Gerät nicht erreichbar')}"
+            + "const h=document.createElement('input');h.type='hidden';h.name='do';h.value=d;f.append(h);f.submit()}}</script>";
 
     private final String pin;
     private final Listener listener;
@@ -122,7 +135,7 @@ class UnlockServer extends Thread {
             reply(client, true, "");
             return;
         }
-        // Der Browser schickt genau "pin=1234&do=stop" (oder start, unlock).
+        // Der Browser schickt genau "pin=1234&do=stop" (oder start, now, unlock).
         int length = contentLength(head.toString());
         StringBuilder body = new StringBuilder();
         while (body.length() < length) {
@@ -141,6 +154,10 @@ class UnlockServer extends Thread {
             wrong = 0;
             listener.onAnnounce(true);
             reply(client, true, "Ansagen laufen wieder, jede volle Stunde.");
+        } else if (body.toString().equals("pin=" + pin + "&do=now")) {
+            wrong = 0;
+            listener.onSpeakNow();
+            reply(client, true, "Der Text wird jetzt laut angesagt.");
         } else if (body.toString().equals("pin=" + pin + "&do=unlock")) {
             stopped = true;
             try {
@@ -181,9 +198,12 @@ class UnlockServer extends Thread {
                 + (locked
                 ? "<h1>Sperre ist an</h1><p>Ansagen: " + (listener.isAnnouncing() ? "an" : "gestoppt") + "</p><p>" + note + "</p><form method=post><label>PIN<br>"
                 + "<input name=pin type=password inputmode=numeric maxlength=4 pattern='[0-9]{4}' autocomplete=off required autofocus>"
-                + "</label><br><button class=stop name=do value=stop>Stopp</button>"
+                + "</label><br><button name=do value=now>Jetzt ansagen</button>"
+                + "<button class=stop name=do value=stop>Stopp</button>"
                 + "<button name=do value=start>Ansagen wieder an</button>"
-                + "<button name=do value=unlock>Sperre zurücknehmen</button></form>"
+                + "<button name=do value=unlock>Sperre zurücknehmen</button>"
+                + "<p><label>Zweites Gerät gleichzeitig steuern (Adresse, z. B. 192.168.1.23)<br>"
+                + "<input id=other style='width:11em' pattern='[0-9.]+' autocomplete=off></label></p></form>" + BOTH
                 : "<h1>Sperre ist aus</h1><p>Tippe jetzt am Gerät auf OK, um die App zu löschen. Dann ist alles wie früher.</p>");
         byte[] data = html.getBytes("UTF-8");
         String head = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + data.length

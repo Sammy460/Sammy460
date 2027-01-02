@@ -35,6 +35,7 @@ import android.widget.TextView;
 /** Zeigt dauerhaft einen Text und sperrt das Handy, bis die PIN eingegeben wird. */
 public class MainActivity extends Activity {
     static final String DEFAULT_TEXT = "Nimm dir ein Beispiel an Sam";
+    private static final String FOOTER = "> SYSTEM GESPERRT_";
     private static final int HOLD_MS = 5000;
     private static final int KEYPAD_TIMEOUT_MS = 15000;
     private static final int MAX_WRONG = 5;
@@ -51,6 +52,7 @@ public class MainActivity extends Activity {
     private boolean locked;
     private boolean visible;
     private TextView message;
+    private TextView footer;
     private View keypad;
     private TextView dots;
     private TextView pcAddress;
@@ -58,10 +60,18 @@ public class MainActivity extends Activity {
     private int wrong;
     private long blockedUntil;
     private int shift;
+    private int holdLeft;
     private UnlockServer server;
 
     private final Runnable openKeypad = new Runnable() {
         @Override public void run() { showKeypad(); }
+    };
+    /** Zeigt beim Halten, dass die App mitzählt. */
+    private final Runnable countDown = new Runnable() {
+        @Override public void run() {
+            footer.setText(holdLeft > 0 ? "> WEITER HALTEN: " + holdLeft : FOOTER);
+            if (holdLeft-- > 0) handler.postDelayed(this, 1000);
+        }
     };
     private final Runnable closeKeypad = new Runnable() {
         @Override public void run() { hideKeypad(); }
@@ -300,15 +310,20 @@ public class MainActivity extends Activity {
         message.setPadding(dp(24), dp(24), dp(24), dp(24));
         root.addView(message, new FrameLayout.LayoutParams(-1, -1));
         root.addView(status("> ZUGRIFF VERWEIGERT"), new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
-        root.addView(status("> SYSTEM GESPERRT_"), new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        footer = status(FOOTER);
+        root.addView(footer, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         root.setOnTouchListener(new View.OnTouchListener() {
             @Override public boolean onTouch(View v, MotionEvent e) {
                 int action = e.getActionMasked();
                 if (action == MotionEvent.ACTION_DOWN) {
                     handler.postDelayed(openKeypad, HOLD_MS);
+                    holdLeft = HOLD_MS / 1000;
+                    countDown.run();
                 } else if (action != MotionEvent.ACTION_MOVE) {
                     // Loslassen oder ein zweiter Finger (oder eine Pfote) bricht ab.
                     handler.removeCallbacks(openKeypad);
+                    handler.removeCallbacks(countDown);
+                    footer.setText(FOOTER);
                 }
                 return true;
             }
@@ -336,6 +351,13 @@ public class MainActivity extends Activity {
                 if (on) return;
                 runOnUiThread(new Runnable() {
                     @Override public void run() { Announcer.stop(); }
+                });
+            }
+            @Override public void onSpeakNow() {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (locked) new Announcer(MainActivity.this, prefs.getString("text", DEFAULT_TEXT), null).start();
+                    }
                 });
             }
             @Override public boolean isAnnouncing() {
