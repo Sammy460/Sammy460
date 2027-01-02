@@ -1,0 +1,306 @@
+package de.sam.anzeige;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/** Zeigt dauerhaft einen Text und sperrt das Handy, bis die PIN eingegeben wird. */
+public class MainActivity extends Activity {
+    private static final String DEFAULT_TEXT = "Nimm dir ein Beispiel an Sam";
+    private static final int HOLD_MS = 5000;
+    private static final int KEYPAD_TIMEOUT_MS = 15000;
+    private static final int SHIFT_MS = 60000;
+    private static final int INK = Color.rgb(26, 19, 0);
+
+    private final Handler handler = new Handler();
+    private SharedPreferences prefs;
+    private boolean locked;
+    private TextView message;
+    private View keypad;
+    private TextView dots;
+    private String typed = "";
+    private int shift;
+
+    private final Runnable openKeypad = new Runnable() {
+        @Override public void run() { showKeypad(); }
+    };
+    private final Runnable closeKeypad = new Runnable() {
+        @Override public void run() { hideKeypad(); }
+    };
+    /** Versetzt den Text jede Minute leicht, damit er sich nicht einbrennt. */
+    private final Runnable moveText = new Runnable() {
+        @Override public void run() {
+            int[][] spots = {{0, 0}, {8, 6}, {-8, 10}, {-6, -8}, {6, -10}};
+            shift = (shift + 1) % spots.length;
+            message.setTranslationX(dp(spots[shift][0]));
+            message.setTranslationY(dp(spots[shift][1]));
+            handler.postDelayed(this, SHIFT_MS);
+        }
+    };
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("anzeige", MODE_PRIVATE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Nach einem Neustart der App bleibt sie gesperrt, wenn sie es vorher war.
+        if (prefs.getBoolean("locked", false)) showMessage(); else showSetup();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (locked) {
+            hideBars();
+            pin();
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus && locked) hideBars();
+    }
+
+    @Override protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    @Override public void onBackPressed() {
+        if (!locked) super.onBackPressed();
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        // Gesperrt: Zurück-, Menü- und Lautstärketasten verschlucken.
+        return locked || super.dispatchKeyEvent(event);
+    }
+
+    // ---- Einstellungen ----
+
+    private void showSetup() {
+        locked = false;
+        handler.removeCallbacksAndMessages(null);
+        prefs.edit().putBoolean("locked", false).apply();
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+        getWindow().getDecorView().setSystemUiVisibility(0);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(56), dp(24), dp(24));
+
+        final EditText text = new EditText(this);
+        text.setText(prefs.getString("text", DEFAULT_TEXT));
+        final EditText pin = new EditText(this);
+        pin.setInputType(InputType.TYPE_CLASS_NUMBER);
+        pin.setFilters(new InputFilter[] {new InputFilter.LengthFilter(4)});
+        pin.setText(prefs.getString("pin", ""));
+
+        Button lock = new Button(this);
+        lock.setText("Sperren und anzeigen");
+        lock.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String code = pin.getText().toString();
+                if (!code.matches("[0-9]{4}")) {
+                    pin.setError("Bitte 4 Ziffern eingeben");
+                    pin.requestFocus();
+                    return;
+                }
+                String t = text.getText().toString().trim();
+                prefs.edit().putString("text", t.isEmpty() ? DEFAULT_TEXT : t).putString("pin", code).apply();
+                InputMethodManager ime = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                ime.hideSoftInputFromWindow(v.getWindowToken(), 0);
+                showMessage();
+                hideBars();
+                pin();
+            }
+        });
+
+        box.addView(label("Text", 16));
+        box.addView(text);
+        box.addView(label("PIN zum Freigeben (4 Ziffern)", 16));
+        box.addView(pin);
+        box.addView(label("Freigeben: 5 Sekunden auf den Text drücken, dann PIN eintippen.\n\n"
+                + "Fragt Android nach „App anheften“ oder „App fixieren“, bitte zustimmen. "
+                + "Erst dann ist die Home-Taste gesperrt.", 15));
+        box.addView(lock);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        setContentView(scroll);
+    }
+
+    // ---- Gesperrte Anzeige ----
+
+    private void showMessage() {
+        locked = true;
+        prefs.edit().putBoolean("locked", true).apply();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[] {Color.rgb(255, 77, 109), Color.rgb(255, 210, 63)}));
+        String text = prefs.getString("text", DEFAULT_TEXT);
+        message = label(text, 16);
+        message.setTextSize(TypedValue.COMPLEX_UNIT_PX, messageSize(text));
+        message.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(dp(24), dp(24), dp(24), dp(24));
+        root.addView(message, new FrameLayout.LayoutParams(-1, -1));
+        root.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                int action = e.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    handler.postDelayed(openKeypad, HOLD_MS);
+                } else if (action != MotionEvent.ACTION_MOVE) {
+                    // Loslassen oder ein zweiter Finger (oder eine Pfote) bricht ab.
+                    handler.removeCallbacks(openKeypad);
+                }
+                return true;
+            }
+        });
+        keypad = buildKeypad();
+        keypad.setVisibility(View.GONE);
+        root.addView(keypad, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        handler.postDelayed(moveText, SHIFT_MS);
+    }
+
+    /** Füllt Handy und Tablet gleich gut; längere Texte werden kleiner. */
+    private float messageSize(String text) {
+        float side = dp(getResources().getConfiguration().smallestScreenWidthDp);
+        return side * 0.14f * (float) Math.min(1, Math.sqrt(30.0 / text.length()));
+    }
+
+    private View buildKeypad() {
+        LinearLayout pad = new LinearLayout(this);
+        pad.setOrientation(LinearLayout.VERTICAL);
+        pad.setGravity(Gravity.CENTER);
+        pad.setBackgroundColor(Color.WHITE);
+        pad.setClickable(true);
+        dots = label("", 24);
+        dots.setGravity(Gravity.CENTER);
+        pad.addView(dots);
+        String[][] rows = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {"Zurück", "0", "Löschen"}};
+        for (String[] row : rows) {
+            LinearLayout line = new LinearLayout(this);
+            line.setGravity(Gravity.CENTER);
+            for (final String key : row) {
+                Button b = new Button(this);
+                b.setText(key);
+                b.setAllCaps(false);
+                b.setTextSize(key.length() > 1 ? 14 : 22);
+                b.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { press(key); }
+                });
+                line.addView(b, new LinearLayout.LayoutParams(dp(96), dp(60)));
+            }
+            pad.addView(line);
+        }
+        return pad;
+    }
+
+    private void showKeypad() {
+        typed = "";
+        dots.setText("PIN eingeben");
+        keypad.setVisibility(View.VISIBLE);
+        restartKeypadTimeout();
+    }
+
+    private void hideKeypad() {
+        handler.removeCallbacks(closeKeypad);
+        keypad.setVisibility(View.GONE);
+    }
+
+    private void restartKeypadTimeout() {
+        handler.removeCallbacks(closeKeypad);
+        handler.postDelayed(closeKeypad, KEYPAD_TIMEOUT_MS);
+    }
+
+    private void press(String key) {
+        if (key.equals("Zurück")) {
+            hideKeypad();
+            return;
+        }
+        restartKeypadTimeout();
+        typed = key.equals("Löschen") ? "" : typed + key;
+        if (typed.length() == 4) {
+            if (typed.equals(prefs.getString("pin", ""))) {
+                unpin();
+                showSetup();
+                return;
+            }
+            typed = "";
+            dots.setText("Falsche PIN");
+            return;
+        }
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < 4; i++) s.append(i < typed.length() ? "● " : "○ ");
+        dots.setText(s.toString().trim());
+    }
+
+    // ---- Android-Sperre (Home und Übersicht) ----
+
+    private boolean isPinned() {
+        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        if (Build.VERSION.SDK_INT >= 23) {
+            return am.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE;
+        }
+        return am.isInLockTaskMode();
+    }
+
+    private void pin() {
+        if (isPinned()) return;
+        try {
+            startLockTask();
+        } catch (RuntimeException e) {
+            // App ist noch nicht im Vordergrund; onResume versucht es erneut.
+        }
+    }
+
+    private void unpin() {
+        try {
+            stopLockTask();
+        } catch (RuntimeException e) {
+            // War nicht (mehr) angeheftet.
+        }
+    }
+
+    private void hideBars() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    private TextView label(String s, int sp) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextColor(INK);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setPadding(0, dp(16), 0, dp(8));
+        return t;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+}
