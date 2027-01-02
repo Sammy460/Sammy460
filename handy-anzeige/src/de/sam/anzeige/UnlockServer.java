@@ -134,7 +134,7 @@ class UnlockServer extends Thread {
                 ? "<h1>Sperre ist an</h1><p>" + note + "</p><form method=post><label>PIN<br>"
                 + "<input name=pin type=password inputmode=numeric maxlength=4 pattern='[0-9]{4}' autocomplete=off required autofocus>"
                 + "</label><button>Sperre zurücknehmen</button></form>"
-                : "<h1>Sperre ist aus</h1><p>Das Gerät funktioniert wieder wie früher.</p>");
+                : "<h1>Sperre ist aus</h1><p>Tippe jetzt am Gerät auf OK, um die App zu löschen. Dann ist alles wie früher.</p>");
         byte[] data = html.getBytes("UTF-8");
         String head = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + data.length
                 + "\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n";

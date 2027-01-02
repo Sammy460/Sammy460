@@ -14,7 +14,6 @@ import android.os.Bundle;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.PowerManager;
-import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -38,6 +37,7 @@ public class MainActivity extends Activity {
     private static final int HOLD_MS = 5000;
     private static final int KEYPAD_TIMEOUT_MS = 15000;
     private static final int COME_BACK_MS = 1000;
+    private static final int UNINSTALL_DELAY_MS = 500;
     private static final int SHIFT_MS = 60000;
     private static final int INK = Color.rgb(26, 19, 0);
 
@@ -88,20 +88,9 @@ public class MainActivity extends Activity {
         if (shouldLock(this)) showMessage(); else showSetup();
     }
 
-    /**
-     * Gesperrt bleibt gesperrt; nach jedem Einschalten des Geräts wird neu gesperrt.
-     * Ausnahme: Vom PC zurückgenommen bleibt die Sperre aus, bis man wieder "Sperren" tippt.
-     */
+    /** Gesperrt bleibt gesperrt, auch nach dem Aus- und Einschalten. */
     static boolean shouldLock(Context c) {
-        SharedPreferences p = c.getSharedPreferences("anzeige", MODE_PRIVATE);
-        if (!p.contains("pin") || p.getBoolean("off", false)) return false;
-        return p.getBoolean("locked", false) || p.getInt("boot", -1) != bootCount(c)
-                || SystemClock.elapsedRealtime() < p.getLong("uptime", 0);
-    }
-
-    /** Zählt Neustarts; vor Android 7 gibt es den Zähler nicht, dann hilft nur "uptime". */
-    private static int bootCount(Context c) {
-        return Settings.Global.getInt(c.getContentResolver(), "boot_count", 0);
+        return c.getSharedPreferences("anzeige", MODE_PRIVATE).getBoolean("locked", false);
     }
 
     @Override protected void onResume() {
@@ -146,8 +135,7 @@ public class MainActivity extends Activity {
         locked = false;
         stopServer();
         handler.removeCallbacksAndMessages(null);
-        prefs.edit().putBoolean("locked", false).putInt("boot", bootCount(this))
-                .putLong("uptime", SystemClock.elapsedRealtime()).apply();
+        prefs.edit().putBoolean("locked", false).apply();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
         getWindow().getDecorView().setSystemUiVisibility(0);
 
@@ -160,7 +148,7 @@ public class MainActivity extends Activity {
         final EditText pin = new EditText(this);
         pin.setInputType(InputType.TYPE_CLASS_NUMBER);
         pin.setFilters(new InputFilter[] {new InputFilter.LengthFilter(4)});
-        pin.setText(prefs.getString("pin", ""));
+        pin.setText(prefs.getString("pin", defaultPin()));
 
         Button lock = new Button(this);
         lock.setText("3. Sperren und anzeigen");
@@ -199,7 +187,8 @@ public class MainActivity extends Activity {
         box.addView(label("PIN zum Freigeben (4 Ziffern)", 16));
         box.addView(pin);
         box.addView(label(pcHint(), 15));
-        box.addView(label("Freigeben am Gerät: 5 Sekunden auf den Text drücken, dann PIN eintippen.\n\n"
+        box.addView(label("Freigeben am Gerät: 5 Sekunden auf den Text drücken, dann PIN eintippen. "
+                + "Danach fragt Android, ob die App gelöscht werden soll. Mit OK ist alles wie früher.\n\n"
                 + "Fragt Android nach „App anheften“ oder „App fixieren“, bitte zustimmen. "
                 + "Erst dann ist die Home-Taste gesperrt.", 15));
         box.addView(label("Damit der Text nach jedem Einschalten von selbst kommt: "
@@ -228,11 +217,17 @@ public class MainActivity extends Activity {
         setContentView(scroll);
     }
 
+    /** Beim Bauen vorgegebene PIN (siehe build.sh), sonst leer. */
+    private String defaultPin() {
+        int id = getResources().getIdentifier("default_pin", "string", getPackageName());
+        return id == 0 ? "" : getString(id);
+    }
+
     // ---- Gesperrte Anzeige ----
 
     private void showMessage() {
         locked = true;
-        prefs.edit().putBoolean("locked", true).putBoolean("off", false).apply();
+        prefs.edit().putBoolean("locked", true).apply();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
 
         FrameLayout root = new FrameLayout(this);
@@ -270,7 +265,7 @@ public class MainActivity extends Activity {
         server = new UnlockServer(prefs.getString("pin", ""), new UnlockServer.Listener() {
             @Override public void onUnlock() {
                 runOnUiThread(new Runnable() {
-                    @Override public void run() { unlockFromPc(); }
+                    @Override public void run() { unlock(); }
                 });
             }
         });
@@ -282,12 +277,17 @@ public class MainActivity extends Activity {
         server = null;
     }
 
-    private void unlockFromPc() {
+    /** Richtige PIN, am Gerät oder vom PC: Sperre aus und Deinstallation anbieten. */
+    private void unlock() {
         if (!locked) return;
-        prefs.edit().putBoolean("off", true).apply();
         unpin();
         showSetup();
-        moveTaskToBack(true);
+        // Kurz warten, bis Android die Anheftung gelöst hat. Das "OK" verlangt Android immer selbst.
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + getPackageName())));
+            }
+        }, UNINSTALL_DELAY_MS);
     }
 
     private static String pcHint() {
@@ -361,8 +361,7 @@ public class MainActivity extends Activity {
         typed = key.equals("Löschen") ? "" : typed + key;
         if (typed.length() == 4) {
             if (typed.equals(prefs.getString("pin", ""))) {
-                unpin();
-                showSetup();
+                unlock();
                 return;
             }
             typed = "";
