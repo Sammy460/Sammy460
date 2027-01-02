@@ -11,7 +11,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.net.Uri;
 import android.os.Handler;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputFilter;
@@ -35,12 +37,14 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_TEXT = "Nimm dir ein Beispiel an Sam";
     private static final int HOLD_MS = 5000;
     private static final int KEYPAD_TIMEOUT_MS = 15000;
+    private static final int COME_BACK_MS = 1000;
     private static final int SHIFT_MS = 60000;
     private static final int INK = Color.rgb(26, 19, 0);
 
     private final Handler handler = new Handler();
     private SharedPreferences prefs;
     private boolean locked;
+    private boolean visible;
     private TextView message;
     private View keypad;
     private TextView dots;
@@ -54,6 +58,17 @@ public class MainActivity extends Activity {
     };
     private final Runnable closeKeypad = new Runnable() {
         @Override public void run() { hideKeypad(); }
+    };
+    /** Holt die gesperrte Anzeige zurück, wenn jemand sie verlassen hat. */
+    private final Runnable comeBack = new Runnable() {
+        @Override public void run() {
+            if (!locked || visible) return;
+            if (((PowerManager) getSystemService(Context.POWER_SERVICE)).isInteractive()) {
+                startActivity(new Intent(MainActivity.this, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+            handler.postDelayed(this, COME_BACK_MS);
+        }
     };
     /** Versetzt den Text jede Minute leicht, damit er sich nicht einbrennt. */
     private final Runnable moveText = new Runnable() {
@@ -91,10 +106,18 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        visible = true;
+        handler.removeCallbacks(comeBack);
         if (locked) {
             hideBars();
             pin();
         }
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        visible = false;
+        if (locked) handler.postDelayed(comeBack, COME_BACK_MS);
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
@@ -140,7 +163,7 @@ public class MainActivity extends Activity {
         pin.setText(prefs.getString("pin", ""));
 
         Button lock = new Button(this);
-        lock.setText("2. Sperren und anzeigen");
+        lock.setText("3. Sperren und anzeigen");
         lock.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String code = pin.getText().toString();
@@ -182,6 +205,23 @@ public class MainActivity extends Activity {
         box.addView(label("Damit der Text nach jedem Einschalten von selbst kommt: "
                 + "auf 1 tippen und „Handy-Anzeige“ wählen.", 15));
         box.addView(autostart);
+        if (Build.VERSION.SDK_INT >= 23) {
+            Button overlay = new Button(this);
+            overlay.setText("2. Zurückspringen erlauben");
+            overlay.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Uri app = Uri.parse("package:" + getPackageName());
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app));
+                    } catch (ActivityNotFoundException e) {
+                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app));
+                    }
+                }
+            });
+            box.addView(label("Damit der Text wieder aufploppt, wenn jemand die App verlässt: "
+                    + "auf 2 tippen und „Über anderen Apps einblenden“ erlauben.", 15));
+            box.addView(overlay);
+        }
         box.addView(lock);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(box);
