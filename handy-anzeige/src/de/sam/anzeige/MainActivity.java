@@ -2,7 +2,9 @@ package de.sam.anzeige;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -10,6 +12,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
+import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.util.TypedValue;
@@ -40,8 +44,10 @@ public class MainActivity extends Activity {
     private TextView message;
     private View keypad;
     private TextView dots;
+    private TextView pcAddress;
     private String typed = "";
     private int shift;
+    private UnlockServer server;
 
     private final Runnable openKeypad = new Runnable() {
         @Override public void run() { showKeypad(); }
@@ -64,8 +70,23 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         prefs = getSharedPreferences("anzeige", MODE_PRIVATE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        // Nach einem Neustart der App bleibt sie gesperrt, wenn sie es vorher war.
-        if (prefs.getBoolean("locked", false)) showMessage(); else showSetup();
+        if (shouldLock(this)) showMessage(); else showSetup();
+    }
+
+    /**
+     * Gesperrt bleibt gesperrt; nach jedem Einschalten des Geräts wird neu gesperrt.
+     * Ausnahme: Vom PC zurückgenommen bleibt die Sperre aus, bis man wieder "Sperren" tippt.
+     */
+    static boolean shouldLock(Context c) {
+        SharedPreferences p = c.getSharedPreferences("anzeige", MODE_PRIVATE);
+        if (!p.contains("pin") || p.getBoolean("off", false)) return false;
+        return p.getBoolean("locked", false) || p.getInt("boot", -1) != bootCount(c)
+                || SystemClock.elapsedRealtime() < p.getLong("uptime", 0);
+    }
+
+    /** Zählt Neustarts; vor Android 7 gibt es den Zähler nicht, dann hilft nur "uptime". */
+    private static int bootCount(Context c) {
+        return Settings.Global.getInt(c.getContentResolver(), "boot_count", 0);
     }
 
     @Override protected void onResume() {
@@ -83,6 +104,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        stopServer();
         super.onDestroy();
     }
 
@@ -99,8 +121,10 @@ public class MainActivity extends Activity {
 
     private void showSetup() {
         locked = false;
+        stopServer();
         handler.removeCallbacksAndMessages(null);
-        prefs.edit().putBoolean("locked", false).apply();
+        prefs.edit().putBoolean("locked", false).putInt("boot", bootCount(this))
+                .putLong("uptime", SystemClock.elapsedRealtime()).apply();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
         getWindow().getDecorView().setSystemUiVisibility(0);
 
@@ -116,7 +140,7 @@ public class MainActivity extends Activity {
         pin.setText(prefs.getString("pin", ""));
 
         Button lock = new Button(this);
-        lock.setText("Sperren und anzeigen");
+        lock.setText("2. Sperren und anzeigen");
         lock.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String code = pin.getText().toString();
@@ -135,13 +159,29 @@ public class MainActivity extends Activity {
             }
         });
 
+        Button autostart = new Button(this);
+        autostart.setText("1. Als Start-App festlegen");
+        autostart.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+                } catch (ActivityNotFoundException e) {
+                    startActivity(new Intent(Settings.ACTION_SETTINGS));
+                }
+            }
+        });
+
         box.addView(label("Text", 16));
         box.addView(text);
         box.addView(label("PIN zum Freigeben (4 Ziffern)", 16));
         box.addView(pin);
-        box.addView(label("Freigeben: 5 Sekunden auf den Text drücken, dann PIN eintippen.\n\n"
+        box.addView(label(pcHint(), 15));
+        box.addView(label("Freigeben am Gerät: 5 Sekunden auf den Text drücken, dann PIN eintippen.\n\n"
                 + "Fragt Android nach „App anheften“ oder „App fixieren“, bitte zustimmen. "
                 + "Erst dann ist die Home-Taste gesperrt.", 15));
+        box.addView(label("Damit der Text nach jedem Einschalten von selbst kommt: "
+                + "auf 1 tippen und „Handy-Anzeige“ wählen.", 15));
+        box.addView(autostart);
         box.addView(lock);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(box);
@@ -152,7 +192,7 @@ public class MainActivity extends Activity {
 
     private void showMessage() {
         locked = true;
-        prefs.edit().putBoolean("locked", true).apply();
+        prefs.edit().putBoolean("locked", true).putBoolean("off", false).apply();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
 
         FrameLayout root = new FrameLayout(this);
@@ -182,6 +222,38 @@ public class MainActivity extends Activity {
         root.addView(keypad, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         handler.postDelayed(moveText, SHIFT_MS);
+        startServer();
+    }
+
+    private void startServer() {
+        stopServer();
+        server = new UnlockServer(prefs.getString("pin", ""), new UnlockServer.Listener() {
+            @Override public void onUnlock() {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { unlockFromPc(); }
+                });
+            }
+        });
+        server.start();
+    }
+
+    private void stopServer() {
+        if (server != null) server.shutdown();
+        server = null;
+    }
+
+    private void unlockFromPc() {
+        if (!locked) return;
+        prefs.edit().putBoolean("off", true).apply();
+        unpin();
+        showSetup();
+        moveTaskToBack(true);
+    }
+
+    private static String pcHint() {
+        String url = UnlockServer.address();
+        return url == null ? "Freigeben am PC: erst WLAN einschalten."
+                : "Freigeben am PC (gleiches WLAN): im Browser " + url + " öffnen.";
     }
 
     /** Füllt Handy und Tablet gleich gut; längere Texte werden kleiner. */
@@ -199,6 +271,10 @@ public class MainActivity extends Activity {
         dots = label("", 24);
         dots.setGravity(Gravity.CENTER);
         pad.addView(dots);
+        pcAddress = label("", 15);
+        pcAddress.setGravity(Gravity.CENTER);
+        pcAddress.setPadding(dp(24), 0, dp(24), dp(16));
+        pad.addView(pcAddress);
         String[][] rows = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {"Zurück", "0", "Löschen"}};
         for (String[] row : rows) {
             LinearLayout line = new LinearLayout(this);
@@ -221,6 +297,7 @@ public class MainActivity extends Activity {
     private void showKeypad() {
         typed = "";
         dots.setText("PIN eingeben");
+        pcAddress.setText(pcHint());
         keypad.setVisibility(View.VISIBLE);
         restartKeypadTimeout();
     }
